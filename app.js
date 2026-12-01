@@ -527,6 +527,7 @@ function showTrackScreen(order, navigate = true) {
 // Text and step position for each order status
 const STATUS_CONFIG = {
   payment_initiated: { label: "⚠️ Payment not completed", sub: "Your payment wasn't finished. Please try again to place this order.", class: "rejected", step: 0 },
+    awaiting_payment: { label: "⚠️ Payment not completed", sub: "Your payment wasn't finished. Please try again to place this order.", class: "rejected", step: 0 },
   pending:   { label: "⏳ Pending",            sub: "Your order has been received. Hang tight!",           class: "pending",   step: 1 },
   preparing: { label: "👨‍🍳 Being prepared",     sub: "The kitchen is working on your order right now.",    class: "preparing", step: 2 },
   ready:     { label: "🔔 Ready for pickup",   sub: "Your order is ready. Come collect it now!",          class: "ready",     step: 3 },
