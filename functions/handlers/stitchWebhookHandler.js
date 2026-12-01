@@ -38,10 +38,19 @@ module.exports = async (req, res) => {
   let orderRef, orderId;
 
   try {
-    const snap = await db.collection("orders")
+        // Look the order up by its current payment link first
+    let snap = await db.collection("orders")
       .where("payment.linkId", "==", linkId)
       .limit(1)
       .get();
+    // If not found, the customer may have paid on an OLDER link (they retried payment).
+    // Every link we ever created for the order is stored in payment.linkIds.
+    if (snap.empty) {
+      snap = await db.collection("orders")
+        .where("payment.linkIds", "array-contains", linkId)
+        .limit(1)
+        .get();
+    }
 
     if (snap.empty) {
       console.error(`No order found for linkId: ${linkId}`);
