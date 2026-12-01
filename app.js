@@ -907,7 +907,7 @@ function renderOrdersTab(tab) {
 
   // Unpaid orders now show here too, so customers can see them
   const processing = cachedOrders.filter(o =>
-    ["payment_initiated", "pending", "preparing", "ready"].includes(o.status) &&
+        ["awaiting_payment", "payment_initiated", "pending", "preparing", "ready"].includes(o.status) &&
     (!currentActiveOrder || o.id !== currentActiveOrder.id)
   );
   const completed = cachedOrders.filter(o =>
@@ -1340,7 +1340,7 @@ window.openHelp = function () {
 function payState(o) {
   if (o.status === "refunded") return { t: "Refunded", c: "completed" };
   if (o.status === "rejected") return { t: "Refund due", c: "preparing" };
-  if (["payment_initiated", "pending_payment"].includes(o.status)) return { t: "Unpaid", c: "payment_initiated" };
+    if (["awaiting_payment", "payment_initiated", "pending_payment"].includes(o.status)) return { t: "Unpaid", c: "payment_initiated" };
   return { t: "Paid", c: "ready" };
 }
 function txnCard(o) {
