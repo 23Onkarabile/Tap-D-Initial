@@ -38,6 +38,7 @@ let pendingCartAfterAuth = false;
 // Raw status codes in Firestore -> text shown to customers
 const STATUS_LABELS = {
   payment_initiated: "Unpaid",
+    awaiting_payment: "Unpaid",
   pending: "Pending",
   preparing: "Preparing",
   ready: "Ready",
