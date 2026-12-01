@@ -20,8 +20,11 @@ const stitchWebhookHandler = require("./handlers/stitchWebhookHandler");
 
 const app = express();
 const cors = require("cors");
+// Browsers may only call this server from these sites.
+// Set ALLOWED_ORIGINS on Render (comma separated) if your address changes.
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "https://tapdish.vercel.app,https://tapdish.co.za").split(",");
 app.use(cors({
-  origin: "https://tapdish.vercel.app",
+  origin: (origin, cb) => cb(null, !origin || ALLOWED_ORIGINS.includes(origin)),
   methods: ["GET", "POST"],
   allowedHeaders: ["Content-Type", "Authorization"],
 }));
