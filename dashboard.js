@@ -34,11 +34,16 @@ onAuthStateChanged(auth, async user => {
     currentUser = user;
     try {
       const uSnap = await getDoc(doc(db, 'vendors', user.uid));
-      if(uSnap.exists()){
+                if(uSnap.exists() && uSnap.data().approved === true){
         currentBizId = uSnap.data().businessId;
         await loadBizInfo();
         showScreen('dashboard');
         subscribeOrders();
+      } else if(uSnap.exists()){
+        // Signed up but not approved yet
+        showScreen('auth');
+        showError('Your account is waiting for approval.');
+        await signOut(auth);
       } else {
         showScreen('auth');
         showError('Vendor account not found. Please sign up first.');
@@ -95,6 +100,8 @@ function subscribeOrders(){
   );
   ordersUnsub = onSnapshot(q, snap => {
     allOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        // Unpaid orders aren't real orders yet, so vendors never see them
+    allOrders = allOrders.filter(o => ['pending','preparing','ready','completed','rejected','refunded'].includes(o.status));
     renderLiveOrders();
     renderKanban();
     renderStats();
@@ -280,7 +287,11 @@ window.handleSignup = async function(){
   setLoading('signup-btn', true); clearError();
   try {
     const cred = await createUserWithEmailAndPassword(auth, email, pass);
-    await setDoc(doc(db, 'vendors', cred.user.uid), { businessId: bizId, email, createdAt: serverTimestamp() });
+        // A new vendor can only REQUEST access. You approve them by setting businessId and
+    // approved = true on their vendors document in the Firebase console.
+    await setDoc(doc(db, 'vendors', cred.user.uid), {
+      requestedBusinessId: bizId, approved: false, email, createdAt: serverTimestamp()
+    });
   } catch(e){ showError(friendlyAuthError(e.code)); setLoading('signup-btn', false); }
 }
 
