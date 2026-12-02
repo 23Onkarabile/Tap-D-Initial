@@ -268,7 +268,7 @@ function renderItemHTML(item) {
         <div class="item-name">${item.name}</div>
         <div class="item-desc">${item.desc}</div>
         <div class="item-footer">
-          <div class="item-price">$${item.price.toFixed(2)}</div>
+                    <div class="item-price">R${item.price.toFixed(2)}</div>
           ${qty === 0
             ? `<button class="add-btn" aria-label="Add ${item.name}" onclick='addItem(${JSON.stringify(item).replace(/'/g, "&#39;")})'>+</button>`
             : `<div class="item-qty">
@@ -348,7 +348,7 @@ function openCart() {
   const orderBtn = document.getElementById("order-btn");
   if (cart.length === 0) {
     listEl.innerHTML = `<div class="empty-cart"><span class="emoji">🍽</span><p>Your order is empty.<br>Add something good.</p></div>`;
-    totalEl.textContent = "$0.00";
+    totalEl.textContent = "R0.00";
     bizEl.innerHTML = "—";
     orderBtn.disabled = true;
   } else {
@@ -357,11 +357,11 @@ function openCart() {
       <div class="cart-line">
         <div class="cart-line-left">
           <div class="cart-line-name">${c.qty}× ${c.name}</div>
-          <div class="cart-line-price">$${(c.price * c.qty).toFixed(2)}</div>
+                    <div class="cart-line-price">R${(c.price * c.qty).toFixed(2)}</div>
         </div>
         <button class="remove-btn" aria-label="Remove ${c.name}" onclick='removeFromCart("${c.id}")'>✕</button>
       </div>`).join("");
-    totalEl.textContent = `$${cart.reduce((s, c) => s + c.price * c.qty, 0).toFixed(2)}`;
+        totalEl.textContent = `R${cart.reduce((s, c) => s + c.price * c.qty, 0).toFixed(2)}`;
     orderBtn.disabled = false;
   }
   document.getElementById("cart-overlay").classList.add("open");
@@ -516,7 +516,7 @@ function showTrackScreen(order, navigate = true) {
   document.getElementById("track-customer-name").textContent = order.customerName || "—";
   document.getElementById("track-phone").textContent = order.customerPhone || "—";
   document.getElementById("track-wait").textContent = order.estimatedWait || "—";
-  document.getElementById("track-total").textContent = `$${(order.total || 0).toFixed(2)}`;
+    document.getElementById("track-total").textContent = `R${(order.total || 0).toFixed(2)}`;
   document.getElementById("track-items").textContent =
     (order.items || []).map(i => `${i.qty}× ${i.name}`).join(" · ");
   updateTrackStatus(order.status || "pending");
@@ -698,7 +698,7 @@ window.openOrderHistory = async function () {
           <div class="hoc-biz">${o.businessName || "—"}</div>
           <div class="hoc-items">${items}</div>
           <div class="hoc-foot">
-            <span class="hoc-total">$${(o.total || 0).toFixed(2)}</span>
+                        <span class="hoc-total">R${(o.total || 0).toFixed(2)}</span>
             <span class="hoc-status ${o.status}">${statusLabel(o.status)}</span>
           </div>
         </div>`;
@@ -855,7 +855,7 @@ function updateActiveOrderCard() {
   document.getElementById("aoc-biz").textContent = currentActiveOrder.businessName || "—";
   document.getElementById("aoc-items").textContent = (currentActiveOrder.items || [])
     .map(i => `${i.qty}× ${i.name}`).join(" · ");
-  document.getElementById("aoc-total").textContent = `$${(currentActiveOrder.total || 0).toFixed(2)}`;
+    document.getElementById("aoc-total").textContent = `R${(currentActiveOrder.total || 0).toFixed(2)}`;
   const statusEl = document.getElementById("aoc-status");
   statusEl.textContent = statusLabel(currentActiveOrder.status);
   statusEl.className = "aoc-status-badge " + (currentActiveOrder.status || "pending");
@@ -930,7 +930,7 @@ function renderOrdersTab(tab) {
         <div class="hoc-biz">${o.businessName || "—"}</div>
         <div class="hoc-items">${items}</div>
         <div class="hoc-foot">
-          <span class="hoc-total">$${(o.total || 0).toFixed(2)}</span>
+                    <span class="hoc-total">R${(o.total || 0).toFixed(2)}</span>
         </div>
       </div>`;
     }).join("");
@@ -1312,7 +1312,7 @@ function updateProfilePage() {
 const SUPPORT_EMAIL = "";      // e.g. "support@tapdish.co.za"
 const SUPPORT_WHATSAPP = "";   // digits only, with country code, e.g. "27731234567"
 // Money format used in the history lists. Change "$" to "R" to show rands.
-const MONEY = n => "$" + Number(n || 0).toFixed(2);
+const MONEY = n => "R" + Number(n || 0).toFixed(2);
 
 window.openSheet = function (id) { document.getElementById(id).classList.add("open"); };
 window.closeSheet = function (id) { document.getElementById(id).classList.remove("open"); };
