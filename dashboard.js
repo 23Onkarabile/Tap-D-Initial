@@ -155,7 +155,7 @@ function renderLiveOrders(){
           </div>
           <div class="order-items">${itemsHtml}</div>
           <div class="order-foot">
-            <div class="order-total">$${(o.total||0).toFixed(2)}</div>
+                        <div class="order-total">${R(foodPrice(o))} <small style="font-size:12px;color:var(--grey);letter-spacing:0">you receive</small></div>
             <div class="order-actions">${getActions(o)}</div>
           </div>
         </div>
