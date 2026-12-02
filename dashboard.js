@@ -255,7 +255,7 @@ function renderHistory(){
     return `<div class="history-row">
       <div class="h-order">${o.orderNumber || o.id.slice(0,6).toUpperCase()}</div>
       <div style="font-size:12px;color:var(--grey);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${itemSummary}</div>
-      <div class="h-total">$${(o.total||0).toFixed(2)}</div>
+            <div class="h-total">${R(foodPrice(o))}</div>
       <div><span class="order-status-badge badge-${o.status}">${o.status}</span></div>
       <div class="h-wait" style="font-size:12px;color:var(--grey)">${time}</div>
     </div>`;
