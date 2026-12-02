@@ -298,7 +298,7 @@ window.filterHistory = function(f, btn){
 
 // Add a "Rejected" filter button to the history filters (so refunds are easy to find).
 // Done here so dashboard.html does not need to be edited.
-(function addRejectedFilter(){
+;(function addRejectedFilter(){
   const bar = document.querySelector('.history-filters');
   if(!bar) return;
   const b = document.createElement('button');
@@ -411,4 +411,3 @@ setTimeout(()=>{
   if(loading) loading.style.display='none';
   if(!document.querySelector('.screen.active')) showScreen('auth');
 },3000);
-
