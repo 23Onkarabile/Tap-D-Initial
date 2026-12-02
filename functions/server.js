@@ -17,6 +17,7 @@ if (!admin.apps.length) {
 const createPaymentSession = require("./handlers/createPaymentSession");
 const vendorOrderUpdate = require("./handlers/vendorOrderUpdate");
 const stitchWebhookHandler = require("./handlers/stitchWebhookHandler");
+const quoteOrder = require("./handlers/quoteOrder");
 
 const app = express();
 const cors = require("cors");
@@ -61,6 +62,7 @@ async function authenticate(req, res, next) {
 
 app.post("/createPaymentSession", authenticate, createPaymentSession);
 app.post("/vendorOrderUpdate", authenticate, vendorOrderUpdate);
+app.post("/quoteOrder", authenticate, quoteOrder);
 
 app.get("/", (req, res) => res.send("TapDish functions server is running."));
 
