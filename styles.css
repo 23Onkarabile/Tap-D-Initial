@@ -309,7 +309,7 @@ nav.top-nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-i
 .track-status-badge.ready,.aoc-status-badge.ready{animation:pulse 1s infinite}
 .track-status-badge.completed,.aoc-status-badge.completed{background:var(--raised);color:var(--muted)}
 /* Unpaid orders get the same red badge as pending */
-.hoc-status.payment_initiated,.aoc-status-badge.payment_initiated{background:var(--red-dim);color:var(--red)}
+.hoc-status.payment_initiated,.aoc-status-badge.payment_initiated,.hoc-status.awaiting_payment,.aoc-status-badge.awaiting_payment{background:var(--red-dim);color:var(--red)}
 
 /* Floating "track my order" button: sits above the bottom nav */
 .track-float{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
