@@ -232,7 +232,7 @@ window.updateStatus = async function(orderId, newStatus){
 function renderStats(){
   const today = new Date(); today.setHours(0,0,0,0);
   const todayOrders = allOrders.filter(o => o.createdAt && o.createdAt.toDate() >= today);
-    const revenue = todayOrders.filter(o=>o.status==='completed').reduce((s,o)=>s+foodPrice(o),0);
+      document.getElementById('stat-revenue').textContent   = R(revenue);
   document.getElementById('stat-pending').textContent   = allOrders.filter(o=>o.status==='pending').length;
   document.getElementById('stat-preparing').textContent = allOrders.filter(o=>o.status==='preparing').length;
   document.getElementById('stat-ready').textContent     = allOrders.filter(o=>o.status==='ready').length;
