@@ -26,6 +26,10 @@ let currentBizDoc = null;
 let ordersUnsub   = null;
 let allOrders     = [];
 let historyFilter = 'all';
+// What the restaurant RECEIVES = the full food price (the TapDish fee is never deducted from it).
+// Older orders have no restaurantPayout, so fall back to subtotal, then total.
+const foodPrice = o => o.restaurantPayout ?? o.subtotal ?? o.total ?? 0;
+const R = n => 'R' + Number(n || 0).toFixed(2);
 
 // ══ AUTH STATE ══
 onAuthStateChanged(auth, async user => {
