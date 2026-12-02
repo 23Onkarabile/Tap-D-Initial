@@ -232,11 +232,12 @@ window.updateStatus = async function(orderId, newStatus){
 function renderStats(){
   const today = new Date(); today.setHours(0,0,0,0);
   const todayOrders = allOrders.filter(o => o.createdAt && o.createdAt.toDate() >= today);
-              <div class="stat-val lime" id="stat-revenue">R0.00</div>
+  // Revenue = what the restaurant receives (food price) from orders already collected today
+  const revenue = todayOrders.filter(o=>o.status==='completed').reduce((s,o)=>s+foodPrice(o),0);
   document.getElementById('stat-pending').textContent   = allOrders.filter(o=>o.status==='pending').length;
   document.getElementById('stat-preparing').textContent = allOrders.filter(o=>o.status==='preparing').length;
   document.getElementById('stat-ready').textContent     = allOrders.filter(o=>o.status==='ready').length;
-  document.getElementById('stat-revenue').textContent   = '$' + revenue.toFixed(0);
+  document.getElementById('stat-revenue').textContent   = R(revenue);
 }
 
 // ══ HISTORY ══
