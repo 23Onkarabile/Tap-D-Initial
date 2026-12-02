@@ -208,7 +208,7 @@ function renderKanban(){
           </div>
           <div class="kanban-items">${itemSummary}</div>
           <div class="kanban-card-foot">
-            <span class="kanban-total">$${(o.total||0).toFixed(2)}</span>
+                        <span class="kanban-total">${R(foodPrice(o))}</span>
             <button type="button" class="kanban-btn kanban-btn-${status}"
               onclick="updateStatus('${o.id}','${nextAction.next}')">
               ${nextAction.label}
