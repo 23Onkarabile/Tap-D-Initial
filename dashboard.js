@@ -136,7 +136,7 @@ function renderLiveOrders(){
       `<div class="order-item-line">
         <span class="order-item-name">${it.name}</span>
         <span class="order-item-qty">×${it.qty}</span>
-        <span class="order-item-price">$${((it.price||0)*it.qty).toFixed(2)}</span>
+                <span class="order-item-price">${R((it.price||0)*it.qty)}</span>
       </div>`).join('');
     return `
       <div class="order-card status-${o.status}" style="animation-delay:${i*0.06}s">
