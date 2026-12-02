@@ -984,7 +984,7 @@ function renderOrdersTab(tab) {
         <div class="hoc-biz">${o.businessName || "—"}</div>
         <div class="hoc-items">${items}</div>
         <div class="hoc-foot">
-          <span class="hoc-total">$${(o.total || 0).toFixed(2)}</span>
+          <span class="hoc-total">R${(o.total || 0).toFixed(2)}</span>
           <span class="hoc-status ${o.status}">${statusLabel(o.status)}</span>
         </div>
       </div>`;
