@@ -1,16 +1,20 @@
 // handlers/vendorOrderUpdate.js
-// Changes from your version:
-//  1. Vendor must be APPROVED (vendor.approved === true).
-//  2. When an order becomes "ready" the customer is pushed from here, so the alert can't
-//     be skipped by the vendor's browser.
+// Changes from the last version:
+//  1. A vendor can REJECT a pending order (pending -> rejected) with an optional reason.
+//     Why: stock runs out or the restaurant forgets to close, and the customer has already paid.
+//  2. Rejecting takes that order's amount back OFF the restaurant's earnings counters,
+//     because the customer is being refunded and the restaurant must not be paid for it.
+//  3. The customer gets a push saying the order was rejected and a refund is coming.
+//  4. The order is marked refundStatus: "due" so you can find orders that still need a refund.
 "use strict";
 
 const admin = require("firebase-admin");
 const { pushToCustomer } = require("../utils/push");
 const db = admin.firestore();
 
+// A vendor can only reject an order BEFORE the kitchen has started on it
 const ALLOWED_TRANSITIONS = {
-  pending:   ["preparing"],
+  pending:   ["preparing", "rejected"],
   preparing: ["ready"],
   ready:     ["completed"],
 };
@@ -22,7 +26,7 @@ function callableError(res, code, status, message) {
 module.exports = async (req, res) => {
   try {
     const callerId = req.callableAuth.uid;
-    const { orderId, newStatus } = req.body.data || {};
+    const { orderId, newStatus, reason } = req.body.data || {};
 
     if (!orderId || typeof orderId !== "string") {
       return callableError(res, 400, "INVALID_ARGUMENT", "orderId is required.");
@@ -66,28 +70,61 @@ module.exports = async (req, res) => {
       );
     }
 
-    await orderRef.update({
+    const FieldValue = admin.firestore.FieldValue;
+    const update = {
       status: newStatus,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
       [`statusHistory.${newStatus}`]: {
         setBy: callerId,
-        setAt: admin.firestore.FieldValue.serverTimestamp(),
+        setAt: FieldValue.serverTimestamp(),
       },
-    });
+    };
 
-    // "Ready" alert. A failed push must NOT fail the status change, so it is wrapped
-    // in its own try/catch and only logged.
-    if (newStatus === "ready") {
+    // Rejection details: a short reason the customer will see, and a flag for the refund
+    const cleanReason = typeof reason === "string" ? reason.trim().slice(0, 100) : "";
+    if (newStatus === "rejected") {
+      update.rejectReason = cleanReason || "The restaurant could not make this order";
+      update.refundStatus = "due";
+    }
+
+    await orderRef.update(update);
+
+    // The customer is being refunded, so the restaurant must not be credited for this order
+    if (newStatus === "rejected") {
       try {
+        const payout =
+          (order.pricingSnapshot && order.pricingSnapshot.restaurantPayout) || order.restaurantPayout || 0;
+        if (payout > 0) {
+          await db.collection("businesses").doc(order.businessId).update({
+            totalEarnings: FieldValue.increment(-payout),
+            unpaidEarnings: FieldValue.increment(-payout),
+          });
+        }
+      } catch (e) {
+        console.error("Could not adjust earnings after rejection:", e.message);
+      }
+    }
+
+    // Customer alerts. A failed push must NOT fail the status change, so it is wrapped
+    // in its own try/catch and only logged.
+    try {
+      if (newStatus === "ready") {
         await pushToCustomer(
           order, orderId,
           `Order ${order.orderNumber} is ready`,
           `Come collect it at ${order.businessName || "the restaurant"}.`,
           "readyPushSentAt"
         );
-      } catch (pushErr) {
-        console.error("Ready push failed:", pushErr.message);
+      } else if (newStatus === "rejected") {
+        await pushToCustomer(
+          order, orderId,
+          `Order ${order.orderNumber} was rejected`,
+          `${order.businessName || "The restaurant"} couldn't make your order (${update.rejectReason}). You will be refunded.`,
+          "rejectedPushSentAt"
+        );
       }
+    } catch (pushErr) {
+      console.error("Push failed:", pushErr.message);
     }
 
     console.log(`Order ${orderId}: ${currentStatus} -> ${newStatus} by vendor ${callerId}`);
@@ -99,3 +136,4 @@ module.exports = async (req, res) => {
     return callableError(res, 500, "INTERNAL", "Internal error.");
   }
 };
+
