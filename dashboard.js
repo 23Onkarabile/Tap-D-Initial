@@ -47,6 +47,7 @@ onAuthStateChanged(auth, async user => {
         // Signed up but not approved yet
         showScreen('auth');
         showError('Your account is waiting for approval.');
+                          setLoading('login-btn', false);
         await signOut(auth);
       } else {
         showScreen('auth');
