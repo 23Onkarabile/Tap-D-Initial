@@ -425,9 +425,42 @@ function openCustomerModal() {
     nameEl.value = ""; phoneEl.value = "";
   }
   document.getElementById("customer-modal-error").textContent = "";
-  document.getElementById("confirm-customer-btn").disabled = false;
+    // The button stays disabled until the server quote arrives (loadQuote enables it)
+  document.getElementById("confirm-customer-btn").disabled = true;
   document.getElementById("confirm-customer-btn").textContent = "Confirm and place order";
   document.getElementById("customer-modal").classList.add("open");
+  loadQuote();
+}
+
+// Asks the server what this cart REALLY costs (live menu prices + TapDish fee) and shows it.
+// Why: prices saved in the phone's cart can be old, and the server price is the one charged.
+async function loadQuote() {
+  const box = document.getElementById("cm-breakdown");
+  const errEl = document.getElementById("customer-modal-error");
+  const btn = document.getElementById("confirm-customer-btn");
+  box.innerHTML = '<div class="track-row"><span class="t-label">Calculating your total…</span></div>';
+  try {
+    const quote = await callTapDishFunction("quoteOrder", {
+      businessId: pendingOrderData.businessId,
+      items: cart.map(c => ({ itemId: c.id, qty: c.qty }))
+    });
+    // Use the server's prices from here on, so the saved order matches what is shown
+    pendingOrderData.items = quote.items;
+    pendingOrderData.total = quote.totalPayable;
+    cart.forEach(c => {
+      const l = quote.items.find(i => i.itemId === c.id);
+      if (l) c.price = l.price;
+    });
+    persistCart();
+    box.innerHTML =
+      `<div class="track-row"><span class="t-label">Food</span><span class="t-val">${MONEY(quote.subtotal)}</span></div>` +
+      `<div class="track-row"><span class="t-label">TapDish Fee</span><span class="t-val">${MONEY(quote.platformFee)}</span></div>` +
+      `<div class="track-row"><span class="t-label">Total</span><span class="t-val lime">${MONEY(quote.totalPayable)}</span></div>`;
+    btn.disabled = false;
+  } catch (e) {
+    box.innerHTML = "";
+    errEl.textContent = e.message || "Could not calculate your total. Close and try again.";
+  }
 }
 
 window.closeCustomerModal = function () {
