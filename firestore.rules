@@ -6,6 +6,7 @@ service cloud.firestore {
     function isVendorOf(bizId) {
       return request.auth != null
         && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
+        && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.approved == true
         && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.businessId == bizId;
     }
 
@@ -43,8 +44,14 @@ service cloud.firestore {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
+    // A vendor can read their own record and create it ONLY as "not approved".
+    // Nobody can edit it from the app, so only you (Firebase console) can approve.
     match /vendors/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.approved == false
+        && !request.resource.data.keys().hasAny(['businessId']);
+      allow update, delete: if false;
     }
 
     match /carts/{userId} {
