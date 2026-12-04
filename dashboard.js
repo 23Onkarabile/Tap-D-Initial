@@ -26,6 +26,22 @@ let currentBizDoc = null;
 let ordersUnsub   = null;
 let allOrders     = [];
 let historyFilter = 'all';
+// What the restaurant RECEIVES = the full food price (the TapDish fee is never deducted from it).
+// Older orders have no restaurantPayout, so fall back to subtotal, then total.
+const foodPrice = o => o.restaurantPayout ?? o.subtotal ?? o.total ?? 0;
+const R = n => 'R' + Number(n || 0).toFixed(2);
+// Text typed by customers (names, phone, items) must be escaped before it goes into innerHTML,
+// otherwise a customer could run code on the vendor's screen.
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Styles for the Reject button and rejected/refunded badges. They live here so dashboard.html
+// does not need to be edited.
+const extraStyle = document.createElement('style');
+extraStyle.textContent =
+  '.badge-rejected,.badge-refunded{background:var(--red-dim);color:var(--red);border:1px solid rgba(255,77,77,.3)}' +
+  '.btn-reject{background:transparent;color:var(--red);border:1px solid rgba(255,77,77,.3)}' +
+  '.btn-reject:hover{background:var(--red);color:#fff}';
+document.head.appendChild(extraStyle);
 
 // ══ AUTH STATE ══
 onAuthStateChanged(auth, async user => {
@@ -34,19 +50,27 @@ onAuthStateChanged(auth, async user => {
     currentUser = user;
     try {
       const uSnap = await getDoc(doc(db, 'vendors', user.uid));
-      if(uSnap.exists()){
+      if(uSnap.exists() && uSnap.data().approved === true){
         currentBizId = uSnap.data().businessId;
         await loadBizInfo();
         showScreen('dashboard');
         subscribeOrders();
+      } else if(uSnap.exists()){
+        // Signed up but not approved yet
+        showScreen('auth');
+        showError('Your account is waiting for approval.');
+        setLoading('login-btn', false);
+        await signOut(auth);
       } else {
         showScreen('auth');
         showError('Vendor account not found. Please sign up first.');
+        setLoading('login-btn', false);
         await signOut(auth);
       }
     } catch(e) {
       showScreen('auth');
       showError('Error loading account: ' + e.message);
+      setLoading('login-btn', false);
     }
   } else {
     currentUser = null; currentBizId = null;
@@ -95,6 +119,8 @@ function subscribeOrders(){
   );
   ordersUnsub = onSnapshot(q, snap => {
     allOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    // Unpaid orders aren't real orders yet, so vendors never see them
+    allOrders = allOrders.filter(o => ['pending','preparing','ready','completed','rejected','refunded'].includes(o.status));
     renderLiveOrders();
     renderKanban();
     renderStats();
@@ -123,28 +149,28 @@ function renderLiveOrders(){
     const time = o.createdAt ? formatTime(o.createdAt.toDate()) : '—';
     const itemsHtml = (o.items||[]).map(it =>
       `<div class="order-item-line">
-        <span class="order-item-name">${it.name}</span>
-        <span class="order-item-qty">×${it.qty}</span>
-        <span class="order-item-price">$${((it.price||0)*it.qty).toFixed(2)}</span>
+        <span class="order-item-name">${esc(it.name)}</span>
+        <span class="order-item-qty">×${Number(it.qty) || 0}</span>
+        <span class="order-item-price">${R((it.price||0)*it.qty)}</span>
       </div>`).join('');
     return `
       <div class="order-card status-${o.status}" style="animation-delay:${i*0.06}s">
         <div class="order-head">
           <div>
-            <div class="order-num">${o.orderNumber || o.id.slice(0,8).toUpperCase()}</div>
+            <div class="order-num">${esc(o.orderNumber || o.id.slice(0,8).toUpperCase())}</div>
             <div class="order-time">${time}</div>
           </div>
           <div class="order-status-badge badge-${o.status}">${o.status}</div>
         </div>
         <div class="order-body">
           <div class="order-customer">
-            Customer: <strong>${o.customerName || 'Guest'}</strong>
-            ${o.customerPhone ? ` · 📞 ${o.customerPhone}` : ''}
-            ${o.estimatedWait ? ` · Est. ${o.estimatedWait}` : ''}
+            Customer: <strong>${esc(o.customerName || 'Guest')}</strong>
+            ${o.customerPhone ? ` · 📞 ${esc(o.customerPhone)}` : ''}
+            ${o.estimatedWait ? ` · Est. ${esc(o.estimatedWait)}` : ''}
           </div>
           <div class="order-items">${itemsHtml}</div>
           <div class="order-foot">
-            <div class="order-total">$${(o.total||0).toFixed(2)}</div>
+            <div class="order-total">${R(foodPrice(o))} <small style="font-size:12px;color:var(--grey);letter-spacing:0">you receive</small></div>
             <div class="order-actions">${getActions(o)}</div>
           </div>
         </div>
@@ -153,7 +179,8 @@ function renderLiveOrders(){
 }
 
 function getActions(o){
-  if(o.status==='pending')   return `<button type="button" class="action-btn btn-prepare" onclick="updateStatus('${o.id}','preparing')">PREPARING</button>`;
+  // A pending order can be rejected (stock ran out, closed by mistake, etc.) before cooking starts
+  if(o.status==='pending')   return `<button type="button" class="action-btn btn-reject" onclick="rejectOrder('${o.id}')">REJECT</button> <button type="button" class="action-btn btn-prepare" onclick="updateStatus('${o.id}','preparing')">PREPARING</button>`;
   if(o.status==='preparing') return `<button type="button" class="action-btn btn-ready"   onclick="updateStatus('${o.id}','ready')">MARK READY</button>`;
   if(o.status==='ready')     return `<button type="button" class="action-btn btn-complete" onclick="updateStatus('${o.id}','completed')">COLLECTED</button>`;
   return '';
@@ -178,7 +205,7 @@ function renderKanban(){
 
     col.innerHTML = cols[status].map(o => {
       const time = o.createdAt ? formatTime(o.createdAt.toDate()) : '—';
-      const itemSummary = (o.items||[]).map(i=>`${i.qty}× ${i.name}`).join(', ');
+      const itemSummary = (o.items||[]).map(i=>`${Number(i.qty) || 0}× ${esc(i.name)}`).join(', ');
       const nextAction = {
         pending:   { label: 'START PREPARING', next: 'preparing' },
         preparing: { label: 'MARK READY',      next: 'ready'     },
@@ -188,16 +215,17 @@ function renderKanban(){
       return `
         <div class="kanban-card">
           <div class="kanban-card-head">
-            <span class="kanban-order-num">${o.orderNumber || o.id.slice(0,6).toUpperCase()}</span>
+            <span class="kanban-order-num">${esc(o.orderNumber || o.id.slice(0,6).toUpperCase())}</span>
             <span class="kanban-time">${time}</span>
           </div>
           <div class="kanban-customer">
-            <strong>${o.customerName || 'Guest'}</strong>
-            ${o.customerPhone ? `<span class="kanban-phone">📞 ${o.customerPhone}</span>` : ''}
+            <strong>${esc(o.customerName || 'Guest')}</strong>
+            ${o.customerPhone ? `<span class="kanban-phone">📞 ${esc(o.customerPhone)}</span>` : ''}
           </div>
           <div class="kanban-items">${itemSummary}</div>
           <div class="kanban-card-foot">
-            <span class="kanban-total">$${(o.total||0).toFixed(2)}</span>
+            <span class="kanban-total">${R(foodPrice(o))}</span>
+            ${status==='pending' ? `<button type="button" class="kanban-btn btn-reject" onclick="rejectOrder('${o.id}')">REJECT</button>` : ''}
             <button type="button" class="kanban-btn kanban-btn-${status}"
               onclick="updateStatus('${o.id}','${nextAction.next}')">
               ${nextAction.label}
@@ -209,23 +237,33 @@ function renderKanban(){
 }
 
 // ══ UPDATE STATUS ══
-window.updateStatus = async function(orderId, newStatus){
+// reason is only used when rejecting an order
+window.updateStatus = async function(orderId, newStatus, reason){
   try {
-    await callTapDishFunction('vendorOrderUpdate', { orderId, newStatus });
-    const labels = { preparing:'👨‍🍳 Now Preparing', ready:'✅ Ready for Pickup', completed:'🎉 Collected' };
+    await callTapDishFunction('vendorOrderUpdate', { orderId, newStatus, reason });
+    const labels = { preparing:'👨‍🍳 Now Preparing', ready:'✅ Ready for Pickup', completed:'🎉 Collected', rejected:'❌ Order rejected. The customer will be refunded' };
     showToast(labels[newStatus] || 'Updated');
   } catch(e){ showToast('Error: ' + e.message, true); }
+}
+
+// Reject a pending order: asks for a short reason (the customer sees it), then confirms
+window.rejectOrder = async function(orderId){
+  const reason = prompt('Why are you rejecting this order? The customer will see this.', 'Out of stock');
+  if(reason === null) return; // vendor cancelled
+  if(!confirm('Reject this order? The customer will be refunded.')) return;
+  await window.updateStatus(orderId, 'rejected', reason);
 }
 
 // ══ STATS ══
 function renderStats(){
   const today = new Date(); today.setHours(0,0,0,0);
   const todayOrders = allOrders.filter(o => o.createdAt && o.createdAt.toDate() >= today);
-  const revenue = todayOrders.filter(o=>o.status==='completed').reduce((s,o)=>s+(o.total||0),0);
+  // Revenue = what the restaurant receives (food price) from orders already collected today
+  const revenue = todayOrders.filter(o=>o.status==='completed').reduce((s,o)=>s+foodPrice(o),0);
   document.getElementById('stat-pending').textContent   = allOrders.filter(o=>o.status==='pending').length;
   document.getElementById('stat-preparing').textContent = allOrders.filter(o=>o.status==='preparing').length;
   document.getElementById('stat-ready').textContent     = allOrders.filter(o=>o.status==='ready').length;
-  document.getElementById('stat-revenue').textContent   = '$' + revenue.toFixed(0);
+  document.getElementById('stat-revenue').textContent   = R(revenue);
 }
 
 // ══ HISTORY ══
@@ -239,12 +277,12 @@ function renderHistory(){
     return;
   }
   document.getElementById('history-body').innerHTML = filtered.map(o => {
-    const itemSummary = (o.items||[]).map(i=>`${i.qty}× ${i.name}`).join(', ');
+    const itemSummary = (o.items||[]).map(i=>`${Number(i.qty) || 0}× ${esc(i.name)}`).join(', ');
     const time = o.createdAt ? formatTime(o.createdAt.toDate()) : '—';
     return `<div class="history-row">
-      <div class="h-order">${o.orderNumber || o.id.slice(0,6).toUpperCase()}</div>
+      <div class="h-order">${esc(o.orderNumber || o.id.slice(0,6).toUpperCase())}</div>
       <div style="font-size:12px;color:var(--grey);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${itemSummary}</div>
-      <div class="h-total">$${(o.total||0).toFixed(2)}</div>
+      <div class="h-total">${R(foodPrice(o))}</div>
       <div><span class="order-status-badge badge-${o.status}">${o.status}</span></div>
       <div class="h-wait" style="font-size:12px;color:var(--grey)">${time}</div>
     </div>`;
@@ -257,6 +295,19 @@ window.filterHistory = function(f, btn){
   btn.classList.add('active');
   renderHistory();
 }
+
+// Add a "Rejected" filter button to the history filters (so refunds are easy to find).
+// Done here so dashboard.html does not need to be edited.
+;(function addRejectedFilter(){
+  const bar = document.querySelector('.history-filters');
+  if(!bar) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'filter-pill';
+  b.textContent = 'Rejected';
+  b.onclick = () => window.filterHistory('rejected', b);
+  bar.appendChild(b);
+})();
 
 // ══ AUTH ══
 window.handleLogin = async function(){
@@ -280,7 +331,11 @@ window.handleSignup = async function(){
   setLoading('signup-btn', true); clearError();
   try {
     const cred = await createUserWithEmailAndPassword(auth, email, pass);
-    await setDoc(doc(db, 'vendors', cred.user.uid), { businessId: bizId, email, createdAt: serverTimestamp() });
+    // A new vendor can only REQUEST access. You approve them by setting businessId and
+    // approved = true on their vendors document in the Firebase console.
+    await setDoc(doc(db, 'vendors', cred.user.uid), {
+      requestedBusinessId: bizId, approved: false, email, createdAt: serverTimestamp()
+    });
   } catch(e){ showError(friendlyAuthError(e.code)); setLoading('signup-btn', false); }
 }
 

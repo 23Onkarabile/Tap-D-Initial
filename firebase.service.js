@@ -79,16 +79,19 @@ export async function getMenu(businessId) {
 // ORDERS — Customer side
 // ─────────────────────────────────────────────
 export async function placeOrder(orderData) {
-  const orderNum = `GRB-${Math.floor(Math.random() * 9000) + 1000}`;
+  // Create the ID first, so the order number comes from it. Before, 4 random digits could
+  // collide, and the number is used to match the payment and the tracking link.
+  const ref = doc(collection(db, "orders"));
+  const orderNum = `GRB-${ref.id.slice(0, 6).toUpperCase()}`;
   const payload = {
     ...orderData,
     orderNumber: orderNum,
-    status: "awaiting_payment",
+    status: "awaiting_payment",   // unpaid: the payment webhook makes it "pending" (= paid)
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
   };
-  const ref = await addDoc(collection(db, "orders"), payload);
-  return { id: ref.id, ...payload, orderNumber: orderNum };
+  await setDoc(ref, payload);
+  return { id: ref.id, ...payload };
 }
 
 export function subscribeToOrder(orderId, callback) {
@@ -121,13 +124,6 @@ export function subscribeToVendorOrders(businessId, callback) {
   );
   return onSnapshot(q, snap => {
     callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-  });
-}
-
-export async function updateOrderStatus(orderId, status) {
-  await updateDoc(doc(db, "orders", orderId), {
-    status,
-    updatedAt: serverTimestamp()
   });
 }
 

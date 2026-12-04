@@ -6,7 +6,6 @@ const { calculateSubtotal, calculatePricing } = require("../utils/financials");
 const { createPaymentLink } = require("../utils/ozow");
 
 const db = admin.firestore();
-const BASE_URL = process.env.APP_BASE_URL || "https://tapdish.co.za";
 
 function callableError(res, code, status, message) {
   return res.status(code).json({ error: { status, message } });
@@ -34,8 +33,10 @@ module.exports = async (req, res) => {
       return callableError(res, 403, "PERMISSION_DENIED", "You do not have access to this order.");
     }
 
-    const nonPayableStatuses = ["payment_initiated", "paid", "preparing", "ready", "completed", "refunded"];
-    if (nonPayableStatuses.includes(order.status)) {
+    // Only unpaid orders can be paid. This allows a retry after an abandoned or failed
+    // payment, and stops an already-paid order from being paid twice.
+    const PAYABLE_STATUSES = ["awaiting_payment", "payment_initiated", "pending_payment"];
+    if (!PAYABLE_STATUSES.includes(order.status)) {
       return callableError(res, 400, "FAILED_PRECONDITION", `Order cannot be paid in its current status: ${order.status}`);
     }
 
@@ -52,6 +53,7 @@ module.exports = async (req, res) => {
 
     const itemsMap = await getBusinessItemsMap(order.businessId);
 
+    // Prices always come from the menu in Firestore, never from the browser
     const itemsWithServerPrices = order.items.map((item) => {
       const product = itemsMap[item.itemId];
       if (!product) {

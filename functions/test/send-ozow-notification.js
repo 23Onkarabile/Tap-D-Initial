@@ -40,4 +40,5 @@ axios
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     validateStatus: () => true, // show 4xx/5xx replies instead of crashing
   })
-  .then((r) => console.log("Server replied:", r.status, r.data));
+  .then((r) => console.log("Server replied:", r.status, r.data))
+  .catch((e) => console.error("Could not reach the server:", e.code || e.message));
