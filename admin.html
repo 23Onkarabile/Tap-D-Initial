@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TapDish Admin</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0d0d0d;color:#f2f2f2;margin:0;padding:16px;max-width:640px;margin-inline:auto}
+  h1{font-size:20px;letter-spacing:2px}
+  .card{background:#1a1a1a;border:1px solid #333;border-radius:12px;padding:14px;margin:14px 0}
+  .owed{color:#c8ff00;font-size:26px;font-weight:700}
+  .row{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #2a2a2a;font-size:14px}
+  .grow{flex:1}
+  .muted{color:#999;font-size:13px}
+  button{background:#c8ff00;color:#000;border:0;border-radius:8px;padding:13px;font-weight:700;width:100%;margin-top:10px}
+  button:disabled{opacity:.5}
+  input[type=text]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid #333;background:#0d0d0d;color:#fff;margin-top:10px}
+</style>
+</head>
+<body>
+<h1>TAPDISH ADMIN · OWED TO RESTAURANTS</h1>
+<div class="muted" id="msg">Loading…</div>
+<div id="out"></div>
+
+<script type="module">
+import { callTapDishFunction, onCustomerAuthChange } from "./firebase.service.js";
+
+const out = document.getElementById("out");
+const msg = document.getElementById("msg");
+const money = (n) => "R" + Number(n || 0).toFixed(2);
+
+// Build elements with textContent so names from the database can never inject HTML.
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+async function load() {
+  msg.textContent = "Loading…";
+  try {
+    const { orders } = await callTapDishFunction("adminListPayables", {});
+    render(orders);
+    msg.textContent = orders.length ? "" : "Nothing owed to restaurants right now.";
+  } catch (err) {
+    msg.textContent = err.message; // e.g. "Admins only."
+  }
+}
+
+function render(orders) {
+  out.replaceChildren();
+  // Group the unpaid orders by restaurant
+  const groups = {};
+  orders.forEach((o) => {
+    (groups[o.businessId] = groups[o.businessId] || { name: o.businessName || o.businessId, orders: [] }).orders.push(o);
+  });
+
+  for (const g of Object.values(groups)) {
+    const card = el("div", undefined, "card");
+    const owed = el("div", "", "owed");
+    const btn  = el("button", "");
+    const ref  = el("input"); ref.type = "text"; ref.placeholder = "EFT reference (optional)";
+    const boxes = [];
+
+    // Recalculate the total of ticked orders and update the button
+    function recalc() {
+      const picked = boxes.filter((b) => b.cb.checked);
+      const sum = picked.reduce((s, b) => s + b.amt, 0);
+      owed.textContent = money(sum);
+      btn.textContent = `MARK ${picked.length} ORDER(S) PAID · ${money(sum)}`;
+      btn.disabled = picked.length === 0;
+    }
+
+    card.append(el("div", g.name), owed);
+    g.orders.forEach((o) => {
+      const row = el("label", undefined, "row");
+      const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.checked = true; cb.addEventListener("change", recalc);
+      boxes.push({ cb, amt: o.restaurantPayable, id: o.id });
+      row.append(cb, el("span", `${o.orderNumber} · ${o.status}`, "grow"), el("span", money(o.restaurantPayable)));
+      card.append(row);
+    });
+    card.append(ref, btn);
+
+    btn.addEventListener("click", async () => {
+      const picked = boxes.filter((b) => b.cb.checked);
+      const sum = picked.reduce((s, b) => s + b.amt, 0);
+      if (!confirm(`Mark ${picked.length} order(s) (${money(sum)}) as paid to ${g.name}? Only do this AFTER the EFT was sent.`)) return;
+      btn.disabled = true;
+      try {
+        await callTapDishFunction("adminMarkPaid", { orderIds: picked.map((b) => b.id), reference: ref.value.trim() });
+        await load(); // refresh the list
+      } catch (err) {
+        msg.textContent = err.message;
+        btn.disabled = false;
+      }
+    });
+
+    recalc();
+    out.append(card);
+  }
+}
+
+// The login from the main TapDish app is reused here (same site).
+onCustomerAuthChange((user) => {
+  if (!user) {
+    msg.textContent = "Sign in to TapDish with your admin account first, then reload this page.";
+    return;
+  }
+  load();
+});
+</script>
+</body>
+</html>

@@ -431,7 +431,7 @@ window.confirmCustomerDetails = async function() {
     cart = [];
     updateCartCount();
 
-    // NEW: create the Stitch payment session and redirect to pay
+    // NEW: create the Ozow payment session and redirect to pay
     document.getElementById("confirm-customer-btn").textContent = "Redirecting to payment\u2026";
     const paymentResult = await callTapDishFunction('createPaymentSession', { orderId: order.id });
     window.location.href = paymentResult.checkoutUrl;	

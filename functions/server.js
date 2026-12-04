@@ -16,6 +16,8 @@ if (!admin.apps.length) {
 
 const createPaymentSession = require("./handlers/createPaymentSession");
 const vendorOrderUpdate = require("./handlers/vendorOrderUpdate");
+const quoteOrder = require("./handlers/quoteOrder");
+const adminPayables = require("./handlers/adminPayables");
 const ozowWebhookHandler = require("./handlers/ozowWebhookHandler");
 
 const app = express();
@@ -58,6 +60,9 @@ async function authenticate(req, res, next) {
 
 app.post("/createPaymentSession", authenticate, createPaymentSession);
 app.post("/vendorOrderUpdate", authenticate, vendorOrderUpdate);
+app.post("/quoteOrder", authenticate, quoteOrder);
+app.post("/adminListPayables", authenticate, adminPayables.list);
+app.post("/adminMarkPaid", authenticate, adminPayables.markPaid);
 
 app.get("/", (req, res) => res.send("TapDish functions server is running."));
 
