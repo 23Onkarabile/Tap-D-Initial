@@ -2,11 +2,19 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Anyone can read businesses and menus
+    // True when the signed-in user is the vendor (restaurant owner) of this business.
+    function isVendorOf(bizId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))
+        && get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.businessId == bizId;
+    }
+
+    // Anyone can read businesses. A vendor may ONLY toggle isOpen on their own business.
+    // Money fields (unpaidEarnings etc.) are written by the server only.
     match /businesses/{bizId} {
       allow read: if true;
-      allow write: if request.auth != null &&
-        get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.businessId == bizId;
+      allow update: if isVendorOf(bizId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isOpen']);
     }
 
     match /menus/{bizId}/{document=**} {
@@ -14,34 +22,35 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Customers can create orders
-    // Customers can read their own orders
-    // Vendors can read and update orders for their business
+    // Orders: a signed-in customer may create ONLY their own UNPAID order, with no
+    // payment/price fields. Only the server (admin SDK, bypasses rules) marks orders
+    // paid or changes status, so clients can never update or delete orders.
     match /orders/{orderId} {
-      allow create: if true;
+      allow create: if request.auth != null
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == "awaiting_payment"
+        && !request.resource.data.keys().hasAny(
+             ['payment', 'payout', 'pricingSnapshot', 'platformFee',
+              'totalPayable', 'restaurantPayout', 'subtotal']);
       allow read: if request.auth != null && (
         resource.data.customerId == request.auth.uid ||
-        get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.businessId == resource.data.businessId
+        isVendorOf(resource.data.businessId)
       );
-      allow update: if request.auth != null && (
-        get(/databases/$(database)/documents/vendors/$(request.auth.uid)).data.businessId == resource.data.businessId
-      );
+      allow update, delete: if false;
     }
 
-    // Users can only read and write their own profile
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Vendors can only read and write their own vendor doc
     match /vendors/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Customers can only read and write their own cart
     match /carts/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
+    // payments (and everything else) has no rule = no client access at all.
   }
 }

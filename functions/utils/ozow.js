@@ -55,7 +55,7 @@ async function createPaymentLink({ orderId, orderNumber, amountZAR }) {
 
   // MOCK MODE: no network call. Lets you test the full flow with placeholders.
   if (c.mode === "mock") {
-    return { reference, paymentRequestId: "mock", url: `${c.appUrl}/order-status?mock=1` };
+    return { reference, paymentRequestId: "mock", url: `${c.appUrl}/order-status?reference=${encodeURIComponent(orderNumber)}&mock=1` };
   }
 
   if (!c.siteCode || !c.apiKey || !c.privateKey || !c.notifyUrl ||

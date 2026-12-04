@@ -40,7 +40,12 @@ function resolveRoute() {
 function resolveOrderStatusRoute() {
   if (window.location.pathname !== "/order-status") return null;
   const params = new URLSearchParams(window.location.search);
-  return params.get("reference");
+  // Our own link gives ?reference=GRB-1234. Ozow's redirect gives
+  // TransactionReference=GRB-1234-xxxx (attempt suffix added), so strip the suffix.
+  const direct = params.get("reference");
+  if (direct) return direct;
+  const ozowRef = params.get("TransactionReference");
+  return ozowRef ? ozowRef.replace(/-[^-]+$/, "") : null;
 }
 function pushRoute(slug) {
   window.history.pushState({ slug }, "", slug ? `/business/${slug}` : "/");
@@ -519,7 +524,9 @@ function showTrackScreen(order, navigate = true) {
 }
 
 const STATUS_CONFIG = {
-payment_initiated: { label: "\u26a0\ufe0f Payment Not Completed", sub: "Your payment wasn't finished. Please try again to place this order.", class: "rejected", step: 0 },
+  payment_initiated: { label: "Confirming your payment...", sub: "We are waiting for your bank to confirm. This usually takes a few seconds. If you cancelled, you can try again.", class: "pending", step: 0 },
+  awaiting_payment:  { label: "Payment needed", sub: "This order has not been paid yet. Please complete payment to place it.", class: "rejected", step: 0 },
+  pending_payment:   { label: "Payment not started", sub: "We could not start your payment. Please try again.", class: "rejected", step: 0 },
   pending:   { label: "\u23f3 Pending",           sub: "Your order has been received. Hang tight!",           class: "pending",   step: 1 },
   preparing: { label: "\ud83d\udc68\u200d\ud83c\udf73 Being Prepared",   sub: "The kitchen is working on your order right now.",    class: "preparing", step: 2 },
   ready:     { label: "\ud83d\udd14 Ready for Pickup!", sub: "Your order is ready \u2014 come collect it now!",          class: "ready",     step: 3 },
