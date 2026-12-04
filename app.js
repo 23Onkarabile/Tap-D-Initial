@@ -245,7 +245,7 @@ function renderItemHTML(item, delay) {
         <div class="item-name">${item.name}</div>
         <div class="item-desc">${item.desc}</div>
         <div class="item-footer">
-          <div class="item-price">$${item.price.toFixed(2)}</div>
+          <div class="item-price">R${item.price.toFixed(2)}</div>
           ${qty === 0
             ? `<button class="add-btn" onclick='addItem(${JSON.stringify(item).replace(/'/g, "&#39;")})'>+</button>`
             : `<div class="item-qty">
@@ -313,6 +313,34 @@ function updateCartCount() {
   document.getElementById("order-btn").disabled = n === 0;
 }
 
+// Asks the server for fee + total so the browser never calculates money.
+let quoteSeq = 0; // lets us ignore old answers if the cart changed while waiting
+async function refreshQuote() {
+  const foodEl  = document.getElementById("cart-food");
+  const feeEl   = document.getElementById("cart-fee");
+  const totalEl = document.getElementById("cart-total");
+  if (cart.length === 0) { foodEl.textContent = "R0.00"; feeEl.textContent = "R0.00"; return; }
+  const mySeq = ++quoteSeq;
+  // Show the food total at once; fee and total follow when the server answers
+  foodEl.textContent = "R" + cart.reduce((s, c) => s + c.price * c.qty, 0).toFixed(2);
+  feeEl.textContent = "...";
+  try {
+    const q = await callTapDishFunction("quoteOrder", {
+      businessId: cart[0].bizId,
+      items: cart.map(c => ({ itemId: c.id, qty: c.qty })),
+    });
+    if (mySeq !== quoteSeq) return;
+    foodEl.textContent  = "R" + q.foodTotal.toFixed(2);
+    feeEl.textContent   = "R" + q.tapdishFee.toFixed(2);
+    totalEl.textContent = "R" + q.totalPayable.toFixed(2);
+  } catch (e) {
+    if (mySeq !== quoteSeq) return;
+    // Usually: not signed in yet. The server recalculates everything at payment anyway.
+    feeEl.textContent = "after sign-in";
+    totalEl.textContent = "-";
+  }
+}
+
 function openCart() {
   const listEl   = document.getElementById("cart-items-list");
   const totalEl  = document.getElementById("cart-total");
@@ -320,7 +348,7 @@ function openCart() {
   const orderBtn = document.getElementById("order-btn");
   if (cart.length === 0) {
     listEl.innerHTML = `<div class="empty-cart"><span class="emoji">\ud83c\udf7d</span><p>Your order is empty.<br>Add something good.</p></div>`;
-    totalEl.textContent = "$0.00";
+    totalEl.textContent = "R0.00";
     bizEl.innerHTML = "\u2014";
     orderBtn.disabled = true;
   } else {
@@ -329,13 +357,14 @@ function openCart() {
       <div class="cart-line">
         <div class="cart-line-left">
           <div class="cart-line-name">${c.qty}\u00d7 ${c.name}</div>
-          <div class="cart-line-price">$${(c.price * c.qty).toFixed(2)}</div>
+          <div class="cart-line-price">R${(c.price * c.qty).toFixed(2)}</div>
         </div>
         <button class="remove-btn" onclick='removeFromCart("${c.id}")'>\u2715</button>
       </div>`).join("");
-    totalEl.textContent = `$${cart.reduce((s, c) => s + c.price * c.qty, 0).toFixed(2)}`;
+    totalEl.textContent = "...";
     orderBtn.disabled = false;
   }
+  refreshQuote();
   document.getElementById("cart-overlay").classList.add("open");
 }
 
@@ -479,7 +508,7 @@ function showTrackScreen(order, navigate = true) {
   document.getElementById("track-customer-name").textContent = order.customerName || "\u2014";
   document.getElementById("track-phone").textContent = order.customerPhone || "\u2014";
   document.getElementById("track-wait").textContent = order.estimatedWait || "\u2014";
-  document.getElementById("track-total").textContent = `$${(order.total||0).toFixed(2)}`;
+  document.getElementById("track-total").textContent = `R${(order.total||0).toFixed(2)}`;
   document.getElementById("track-items").textContent =
     (order.items||[]).map(i => `${i.qty}\u00d7 ${i.name}`).join(" \u00b7 ");
   updateTrackStatus(order.status || "pending");
@@ -657,7 +686,7 @@ window.openOrderHistory = async function() {
           <div class="hoc-biz">${o.businessName || '\u2014'}</div>
           <div class="hoc-items">${items}</div>
           <div class="hoc-foot">
-            <span class="hoc-total">$${(o.total||0).toFixed(2)}</span>
+            <span class="hoc-total">R${(o.total||0).toFixed(2)}</span>
             <span class="hoc-status ${o.status}">${o.status}</span>
           </div>
         </div>`;
@@ -809,7 +838,7 @@ function updateActiveOrderCard() {
   document.getElementById('aoc-biz').textContent = currentActiveOrder.businessName || '\u2014';
   document.getElementById('aoc-items').textContent = (currentActiveOrder.items || [])
     .map(i => `${i.qty}\u00d7 ${i.name}`).join(' \u00b7 ');
-  document.getElementById('aoc-total').textContent = `$${(currentActiveOrder.total || 0).toFixed(2)}`;
+  document.getElementById('aoc-total').textContent = `R${(currentActiveOrder.total || 0).toFixed(2)}`;
   const statusEl = document.getElementById('aoc-status');
   const labels = { pending:'Pending', preparing:'Preparing', ready:'Ready!', completed:'Done', rejected:'Rejected' };
   statusEl.textContent = labels[currentActiveOrder.status] || currentActiveOrder.status;
@@ -883,7 +912,7 @@ function renderOrdersTab(tab) {
         <div class="hoc-biz">${o.businessName || '\u2014'}</div>
         <div class="hoc-items">${items}</div>
         <div class="hoc-foot">
-          <span class="hoc-total">$${(o.total || 0).toFixed(2)}</span>
+          <span class="hoc-total">R${(o.total || 0).toFixed(2)}</span>
         </div>
       </div>`;
     }).join('');
@@ -904,7 +933,7 @@ function renderOrdersTab(tab) {
         <div class="hoc-biz">${o.businessName || '\u2014'}</div>
         <div class="hoc-items">${items}</div>
         <div class="hoc-foot">
-          <span class="hoc-total">$${(o.total || 0).toFixed(2)}</span>
+          <span class="hoc-total">R${(o.total || 0).toFixed(2)}</span>
           <span class="hoc-status ${o.status}">${o.status}</span>
         </div>
       </div>`;

@@ -190,6 +190,7 @@ nav.top-nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-i
 .cart-line-price{color:var(--grey);font-size:13px}
 .remove-btn{background:none;border:none;cursor:pointer;color:#444;font-size:16px;padding:4px 8px;border-radius:4px;transition:all .15s;flex-shrink:0}
 .remove-btn:hover{color:var(--red);background:var(--red-dim)}
+.cart-breakdown{padding-top:4px}.cb-row{display:flex;justify-content:space-between;font-size:14px;color:var(--grey);padding:4px 0}
 .cart-total-row{display:flex;justify-content:space-between;align-items:center;padding:20px 0 24px;border-top:1px solid var(--border)}
 .cart-total-label{font-size:12px;font-weight:700;letter-spacing:2px;color:var(--grey);text-transform:uppercase}
 .cart-total-amt{font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:1px;color:var(--lime)}
@@ -617,9 +618,13 @@ nav.top-nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-i
     </div>
     <div class="sheet-from" id="cart-biz-name">—</div>
     <div class="cart-lines" id="cart-items-list"></div>
+    <div class="cart-breakdown">
+      <div class="cb-row"><span>Food total</span><span id="cart-food">R0.00</span></div>
+      <div class="cb-row"><span>TapDish Fee</span><span id="cart-fee">-</span></div>
+    </div>
     <div class="cart-total-row">
-      <div class="cart-total-label">Total</div>
-      <div class="cart-total-amt" id="cart-total">$0.00</div>
+      <div class="cart-total-label">Total to Pay</div>
+      <div class="cart-total-amt" id="cart-total">R0.00</div>
     </div>
     <button type="button" class="order-btn" id="order-btn" onclick="placeOrder()" disabled>
       PLACE ORDER · PICKUP

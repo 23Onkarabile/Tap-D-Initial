@@ -83,7 +83,7 @@ export async function placeOrder(orderData) {
   const payload = {
     ...orderData,
     orderNumber: orderNum,
-    status: "pending",
+    status: "awaiting_payment",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
   };
