@@ -3,7 +3,7 @@
 const admin = require("firebase-admin");
 const { FieldValue } = require("firebase-admin/firestore");
 const { calculateSubtotal, calculatePricing } = require("../utils/financials");
-const { createPaymentLink } = require("../utils/stitch");
+const { createPaymentLink } = require("../utils/ozow");
 
 const db = admin.firestore();
 const BASE_URL = process.env.APP_BASE_URL || "https://tapdish.co.za";
@@ -104,20 +104,20 @@ module.exports = async (req, res) => {
         status: "pending_payment",
         updatedAt: FieldValue.serverTimestamp(),
       });
-      console.error("Stitch Express payment link creation failed:", err.message);
+      console.error("Ozow payment creation failed:", err.message);
       return callableError(res, 500, "INTERNAL", "Payment session could not be created. Please try again.");
     }
 
     await orderRef.update({
-      "payment.provider": "stitch_express",
-      "payment.linkId": paymentResult.linkId,
+      "payment.provider": "ozow",
+      "payment.reference": paymentResult.reference,
       "payment.checkoutUrl": paymentResult.url,
       "payment.status": "initiated",
       updatedAt: FieldValue.serverTimestamp(),
     });
 
     return res.status(200).json({
-      result: { checkoutUrl: paymentResult.url, linkId: paymentResult.linkId },
+      result: { checkoutUrl: paymentResult.url, linkId: paymentResult.reference },
     });
   } catch (err) {
     if (err.httpCode) {

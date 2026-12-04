@@ -16,7 +16,7 @@ if (!admin.apps.length) {
 
 const createPaymentSession = require("./handlers/createPaymentSession");
 const vendorOrderUpdate = require("./handlers/vendorOrderUpdate");
-const stitchWebhookHandler = require("./handlers/stitchWebhookHandler");
+const ozowWebhookHandler = require("./handlers/ozowWebhookHandler");
 
 const app = express();
 const cors = require("cors");
@@ -26,12 +26,12 @@ app.use(cors({
   allowedHeaders: ["Content-Type", "Authorization"],
 }));
 
-// Webhook route needs the RAW body for Svix signature verification —
+// Webhook route needs the RAW body for Ozow signature verification —
 // this must be registered BEFORE express.json() below.
 app.post(
-  "/stitchWebhookHandler",
+  "/ozowWebhookHandler",
   express.raw({ type: "*/*" }),
-  stitchWebhookHandler
+  ozowWebhookHandler
 );
 
 app.use(express.json());
